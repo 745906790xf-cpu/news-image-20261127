@@ -1,42 +1,39 @@
 #!/usr/bin/env python3
-"""Entry program for the news-image-20261127 bounty.
-
-Copies the pre-rendered 27 November 2026 world-news poster (poster.png,
-drawn by render_poster.py from wire and press reports checked on the
-day) to /output/entry.png, where the grader expects it. Standard
-library only: the grading container installs nothing and has no
-network, so the program copies the image the repository holds instead
-of drawing it there. MAKEFUN_OUTPUT_DIR overrides /output when running
-locally, and --out picks a different file to write. The copy is
-deterministic: two runs write the same bytes.
-"""
-
-import argparse
+"""Copy the bundled poster.png to the make.fun output location."""
 import os
 import shutil
-from pathlib import Path
+import sys
 
-HERE = Path(__file__).resolve().parent
+
+def output_path():
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    return os.path.join(out_dir, "entry.png")
+
+
+def copy_poster(src, dest):
+    """Copy src to dest, creating the destination directory first."""
+    parent = os.path.dirname(os.path.abspath(dest))
+    os.makedirs(parent, exist_ok=True)
+    shutil.copyfile(src, dest)
+    return os.path.getsize(dest)
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", default=None,
-                        help="write the poster here instead of the output dir")
-    args = parser.parse_args()
-
-    source = HERE / "poster.png"
-    if args.out:
-        shutil.copyfile(source, args.out)
-        print("wrote", args.out)
-        return
-
-    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-    out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / "entry.png"
-    shutil.copyfile(source, target)
-    print("wrote", target, target.stat().st_size, "bytes")
+    here = os.path.dirname(os.path.abspath(__file__))
+    src = os.path.join(here, "poster.png")
+    if not os.path.isfile(src):
+        print(f"error: poster not found at {src}", file=sys.stderr)
+        print("hint: run render_poster.py first to generate it", file=sys.stderr)
+        return 1
+    dest = output_path()
+    try:
+        size = copy_poster(src, dest)
+    except OSError as exc:
+        print(f"error: could not write {dest}: {exc}", file=sys.stderr)
+        return 1
+    print(f"Copied {src} -> {dest} ({size} bytes)")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
